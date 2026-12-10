@@ -10,8 +10,28 @@
 <body>
     <div class="body">
             <div id="boardBg">
-                <div id="scoreBox">Score: 0</div>
-                <div id="hiScore">Hi-Score: 0</div>
+                <div class="hud">
+                    <div class="hud-speed">
+                        <div class="speed-row">
+                            <label for="speedSlider" id="speedLabel">SPEED: 3</label>
+                            <input type="range" id="speedSlider" min="1" max="4" step="1" value="3" aria-valuetext="Speed 3 of 4">
+                        </div>
+                        <button type="button" id="muteBtn" aria-pressed="false" aria-label="Mute sound">
+                            <svg class="icon-volume" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                                <path d="M3 9h4l5-4v14l-5-4H3V9z" fill="currentColor"/>
+                                <path d="M16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
+                            </svg>
+                            <svg class="icon-mute" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                                <path d="M3 9h4l5-4v14l-5-4H3V9z" fill="currentColor"/>
+                                <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="hud-scores">
+                        <div id="scoreBox">Score: 0</div>
+                        <div id="hiScore">Hi-Score: 0</div>
+                    </div>
+                </div>
                 <div id="board"></div>
             </div>
     </div>

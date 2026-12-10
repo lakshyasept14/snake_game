@@ -34,22 +34,173 @@
     padding: var(--boardBgPadding);
 }
 
-#scoreBox{
-    position:absolute;
+.hud{
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    height: 9%;
+    padding-block: 4px;
+    padding-inline: 5% 10%;
+    box-sizing: border-box;
 
-    top: 0.5%;
-    right: 10%;
-
-    color: aliceblue;
-    font-size: large;
-    font-family: 'Press Start 2P', cursive;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
 }
 
-#hiScore{
-    position:absolute;
+.hud-speed{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 4px;
+}
 
-    top: 5%;
-    right: 10%;
+.speed-row{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+#speedLabel{
+    color: aliceblue;
+    font-size: x-small;
+    font-family: 'Press Start 2P', cursive;
+    white-space: nowrap;
+}
+
+#speedSlider{
+    --slider-track-size: 6px;
+    --slider-thumb-size: 14px;
+    --slider-track-radius: 3px;
+    --slider-thumb-radius: 3px;
+    --slider-track-color: rgb(35, 5, 5);
+    --slider-fill-color: rgb(99, 138, 27);
+    --slider-thumb-color: aliceblue;
+    --slider-direction: to right;
+
+    --attr-min: attr(min type(<number>), 1);
+    --attr-max: attr(max type(<number>), 4);
+    --control-value: attr(value type(<number>), 3);
+    --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+    );
+
+    appearance: none;
+    inline-size: 90px;
+    block-size: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+    #speedSlider{
+        --slider-progress: calc(
+            (var(--control-value) - var(--attr-min)) /
+            (var(--attr-max) - var(--attr-min)) * 100%
+        );
+    }
+}
+
+#speedSlider::-webkit-slider-runnable-track{
+    block-size: var(--slider-track-size);
+    border: 1px solid black;
+    border-radius: var(--slider-track-radius);
+    background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+    );
+}
+
+#speedSlider::-webkit-slider-thumb{
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    margin-block-start: calc(
+        (var(--slider-track-size) - var(--slider-thumb-size)) / 2 - 1px
+    );
+    border: 2px solid black;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+}
+
+#speedSlider::-moz-range-track{
+    block-size: var(--slider-track-size);
+    border: 1px solid black;
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-track-color);
+}
+
+#speedSlider::-moz-range-progress{
+    block-size: var(--slider-track-size);
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-fill-color);
+}
+
+#speedSlider::-moz-range-thumb{
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    border: 2px solid black;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+}
+
+#speedSlider:focus-visible{
+    outline: 2px solid aliceblue;
+    outline-offset: 3px;
+}
+
+#speedSlider:disabled{
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#muteBtn{
+    margin-top: 1px;
+    padding: 0;
+    border: 0;
+    background-color: rgb(61, 27, 27);
+    color: aliceblue;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+#muteBtn[aria-pressed="false"] .icon-mute,
+#muteBtn[aria-pressed="true"] .icon-volume{
+    display: none;
+}
+
+#muteBtn[aria-pressed="true"]{
+    color: orange;
+}
+
+#muteBtn:focus-visible{
+    outline: 2px solid aliceblue;
+    outline-offset: 2px;
+}
+
+.hud-scores{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+#scoreBox,
+#hiScore{
+    margin: 0;
+    padding-block: 2px;
 
     color: aliceblue;
     font-size: large;
