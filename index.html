@@ -41,8 +41,20 @@
                 </div>
                 <div id="board"></div>
 
+                <!-- Session Loader Overlay -->
+                <div id="sessionLoaderOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="sessionLoaderTitle" aria-busy="true">
+                    <div class="overlay-card overlay-card-compact">
+                        <h2 id="sessionLoaderTitle" class="overlay-title">LOADING</h2>
+                        <progress id="sessionLoaderSpinner" class="loading-spinner" aria-label="Loading global leaderboard"></progress>
+                        <p id="sessionLoaderStatus" class="overlay-status">SYNCING TOP 20...</p>
+                        <div id="sessionLoaderActions" class="overlay-actions" hidden>
+                            <button type="button" id="retrySessionLoadBtn" class="retro-btn retro-btn-primary">RETRY</button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Session Setup Overlay -->
-                <div id="sessionOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="sessionTitle">
+                <div id="sessionOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="sessionTitle" hidden>
                     <div class="overlay-card">
                         <h2 id="sessionTitle" class="overlay-title">NEW SESSION</h2>
                         <p class="overlay-subtitle">ENTER 5-CHAR ALPHANUMERIC TAG &amp; PICK AVATAR</p>
