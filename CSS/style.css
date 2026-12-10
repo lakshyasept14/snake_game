@@ -523,13 +523,14 @@
 
 .lb-tab{
     position: relative;
-    padding: 7px 6px 9px;
+    padding: 7px 4px 9px;
     border: 2px solid black;
     border-radius: 3px;
     background-color: rgb(35, 5, 5);
     color: aliceblue;
     font-family: 'Press Start 2P', cursive;
-    font-size: 9px;
+    font-size: 8px;
+    white-space: nowrap;
     cursor: pointer;
     text-align: center;
 }
