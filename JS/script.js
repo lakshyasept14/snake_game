@@ -470,7 +470,7 @@ async function handleGameOver(finalScore) {
 
   if (!shouldSubmit) {
     gameOverStatus.textContent =
-      'SESSION BEST (SPD ' + speedLevel + '): ' + prevBest + ' (NOT BEATEN)';
+      'SESSION BEST (SPEED ' + speedLevel + '): ' + prevBest + ' (NOT BEATEN)';
     return;
   }
 
@@ -507,9 +507,9 @@ async function handleGameOver(finalScore) {
     }
 
     if (data.updated) {
-      gameOverStatus.textContent = 'SAVED TO SPD ' + speedLevel + ' TOP 20!';
+      gameOverStatus.textContent = 'SAVED TO SPEED ' + speedLevel + ' TOP 20!';
     } else {
-      gameOverStatus.textContent = 'SCORE DID NOT REACH SPD ' + speedLevel + ' TOP 20.';
+      gameOverStatus.textContent = 'SCORE DID NOT REACH SPEED ' + speedLevel + ' TOP 20.';
     }
   } catch {
     gameOverStatus.textContent = 'OFFLINE - SCORE NOT SYNCED.';
