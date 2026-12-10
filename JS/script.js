@@ -410,6 +410,7 @@ async function handleGameOver(finalScore) {
   }
 
   try {
+    gameOverStatus.textContent = 'SAVING & VERIFYING SCORE...';
     const res = await fetch(LEADERBOARD_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -420,7 +421,12 @@ async function handleGameOver(finalScore) {
         sessionId: activeSession.sessionId,
       }),
     });
-    const data = await res.json();
+    let data = {};
+    try {
+      data = await res.json();
+    } catch {
+      data = {};
+    }
     if (Array.isArray(data.entries)) {
       leaderboardEntries = data.entries;
     }
