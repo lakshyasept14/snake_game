@@ -30,6 +30,7 @@ let leaderboardEntries = [];
 let selectedAvatarId = null;
 let leaderboardReturnOverlay = null;
 let isSubmittingSession = false;
+let sessionLoadToken = 0;
 
 
 // Game Functions:-
@@ -152,6 +153,12 @@ const activePlayerBadge = document.getElementById('activePlayerBadge');
 const activePlayerAvatar = document.getElementById('activePlayerAvatar');
 const activePlayerName = document.getElementById('activePlayerName');
 
+const sessionLoaderOverlay = document.getElementById('sessionLoaderOverlay');
+const sessionLoaderSpinner = document.getElementById('sessionLoaderSpinner');
+const sessionLoaderStatus = document.getElementById('sessionLoaderStatus');
+const sessionLoaderActions = document.getElementById('sessionLoaderActions');
+const retrySessionLoadBtn = document.getElementById('retrySessionLoadBtn');
+
 const sessionOverlay = document.getElementById('sessionOverlay');
 const sessionForm = document.getElementById('sessionForm');
 const playerNameInput = document.getElementById('playerNameInput');
@@ -180,7 +187,12 @@ function generateSessionId() {
 }
 
 function isAnyOverlayOpen() {
-  return !sessionOverlay.hidden || !gameOverOverlay.hidden || !leaderboardOverlay.hidden;
+  return (
+    !sessionLoaderOverlay.hidden ||
+    !sessionOverlay.hidden ||
+    !gameOverOverlay.hidden ||
+    !leaderboardOverlay.hidden
+  );
 }
 
 function isComboTaken(name, avatarId) {
@@ -338,7 +350,8 @@ function resetSessionHiScore() {
   hiScore.innerHTML = 'Hi-Score: ' + hiscoreval;
 }
 
-function openSessionSetup() {
+async function openSessionSetup() {
+  const token = ++sessionLoadToken;
   activeSession = null;
   selectedAvatarId = null;
   playerNameInput.value = '';
@@ -347,11 +360,32 @@ function openSessionSetup() {
   updateActivePlayerBadge();
   gameOverOverlay.hidden = true;
   leaderboardOverlay.hidden = true;
-  sessionOverlay.hidden = false;
+  sessionOverlay.hidden = true;
+
+  sessionLoaderOverlay.hidden = false;
+  sessionLoaderOverlay.setAttribute('aria-busy', 'true');
+  sessionLoaderSpinner.hidden = false;
+  sessionLoaderStatus.textContent = 'SYNCING TOP 20...';
+  sessionLoaderActions.hidden = true;
+
+  const { ok } = await fetchLeaderboard();
+  if (token !== sessionLoadToken) {
+    return;
+  }
+
+  sessionLoaderOverlay.setAttribute('aria-busy', 'false');
+
+  if (!ok) {
+    sessionLoaderSpinner.hidden = true;
+    sessionLoaderStatus.textContent = 'COULD NOT LOAD GLOBAL LEADERBOARD.';
+    sessionLoaderActions.hidden = false;
+    retrySessionLoadBtn.focus();
+    return;
+  }
+
+  sessionLoaderOverlay.hidden = true;
   renderAvatarGrid();
-  fetchLeaderboard().then(() => {
-    renderAvatarGrid();
-  });
+  sessionOverlay.hidden = false;
   playerNameInput.focus();
 }
 
@@ -439,13 +473,20 @@ sessionForm.addEventListener('submit', async e => {
   startSessionBtn.disabled = true;
   sessionError.textContent = 'CHECKING LEADERBOARD...';
 
-  await fetchLeaderboard();
-  renderAvatarGrid();
+  const { ok } = await fetchLeaderboard();
 
   isSubmittingSession = false;
   startSessionBtn.disabled = false;
 
-  if (isComboTaken(name, selectedAvatarId)) {
+  if (!ok) {
+    sessionError.textContent = 'COULD NOT VERIFY LEADERBOARD. TRY AGAIN.';
+    return;
+  }
+
+  const taken = isComboTaken(name, selectedAvatarId);
+  renderAvatarGrid();
+
+  if (taken) {
     sessionError.textContent = 'NAME + AVATAR COMBO ALREADY ON TOP 20!';
     return;
   }
@@ -472,16 +513,25 @@ gameOverRanksBtn.addEventListener('click', () => {
 
 leaderboardBtn.addEventListener('click', () => {
   if (isGameRunning) return;
+  if (!sessionLoaderOverlay.hidden && sessionLoaderOverlay.getAttribute('aria-busy') === 'true') {
+    return;
+  }
   if (!leaderboardOverlay.hidden) {
     closeLeaderboard();
     return;
   }
-  const currentOverlay = !sessionOverlay.hidden
-    ? sessionOverlay
-    : !gameOverOverlay.hidden
-      ? gameOverOverlay
-      : null;
+  const currentOverlay = !sessionLoaderOverlay.hidden
+    ? sessionLoaderOverlay
+    : !sessionOverlay.hidden
+      ? sessionOverlay
+      : !gameOverOverlay.hidden
+        ? gameOverOverlay
+        : null;
   openLeaderboard(currentOverlay);
+});
+
+retrySessionLoadBtn.addEventListener('click', () => {
+  openSessionSetup();
 });
 
 closeLeaderboardBtn.addEventListener('click', closeLeaderboard);
