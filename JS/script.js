@@ -25,8 +25,11 @@ let isMuted = false;
 const LEADERBOARD_ENDPOINT = '/.netlify/functions/leaderboard';
 const NAME_REGEX = /^[A-Za-z0-9]{5}$/;
 
+const SPEED_LEVELS = [1, 2, 3, 4];
 let activeSession = null;
-let leaderboardEntries = [];
+let leaderboardsBySpeed = { 1: [], 2: [], 3: [], 4: [] };
+let activeLeaderboardSpeed = 3;
+let leaderboardOnline = false;
 let selectedAvatarId = null;
 let leaderboardReturnOverlay = null;
 let isSubmittingSession = false;
@@ -176,8 +179,11 @@ const endSessionBtn = document.getElementById('endSessionBtn');
 
 const leaderboardOverlay = document.getElementById('leaderboardOverlay');
 const closeLeaderboardBtn = document.getElementById('closeLeaderboardBtn');
+const leaderboardTabs = document.getElementById('leaderboardTabs');
+const leaderboardPanel = document.getElementById('leaderboardPanel');
 const leaderboardStatus = document.getElementById('leaderboardStatus');
 const leaderboardList = document.getElementById('leaderboardList');
+const leaderboardTabButtons = Array.from(leaderboardTabs.querySelectorAll('.lb-tab'));
 
 function generateSessionId() {
   if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -195,13 +201,36 @@ function isAnyOverlayOpen() {
   );
 }
 
+function getCurrentSpeedLevel() {
+  const stop = Number(speedSlider.value);
+  return SPEED_LEVELS.includes(stop) ? stop : 3;
+}
+
+function applyLeaderboardsPayload(rawLeaderboards) {
+  if (!rawLeaderboards || typeof rawLeaderboards !== 'object') {
+    return false;
+  }
+  const next = { 1: [], 2: [], 3: [], 4: [] };
+  for (const lvl of SPEED_LEVELS) {
+    const list = rawLeaderboards[String(lvl)];
+    if (!Array.isArray(list)) {
+      return false;
+    }
+    next[lvl] = list;
+  }
+  leaderboardsBySpeed = next;
+  return true;
+}
+
 function isComboTaken(name, avatarId) {
   if (!NAME_REGEX.test(name) || avatarId === null) {
     return false;
   }
   const nameLower = name.toLowerCase();
-  return leaderboardEntries.some(
-    entry => entry.name.toLowerCase() === nameLower && entry.avatarId === avatarId
+  return SPEED_LEVELS.some(lvl =>
+    leaderboardsBySpeed[lvl].some(
+      entry => entry.name.toLowerCase() === nameLower && entry.avatarId === avatarId
+    )
   );
 }
 
@@ -212,13 +241,15 @@ async function fetchLeaderboard() {
       throw new Error('HTTP ' + res.status);
     }
     const data = await res.json();
-    if (Array.isArray(data.entries)) {
-      leaderboardEntries = data.entries;
-      return { ok: true, entries: leaderboardEntries };
+    if (applyLeaderboardsPayload(data.leaderboards)) {
+      leaderboardOnline = true;
+      return { ok: true, leaderboards: leaderboardsBySpeed };
     }
-    return { ok: false, entries: leaderboardEntries };
+    leaderboardOnline = false;
+    return { ok: false, leaderboards: leaderboardsBySpeed };
   } catch {
-    return { ok: false, entries: leaderboardEntries };
+    leaderboardOnline = false;
+    return { ok: false, leaderboards: leaderboardsBySpeed };
   }
 }
 
@@ -258,24 +289,56 @@ function renderAvatarGrid() {
   }
 }
 
+function selectLeaderboardTab(speedLevel, focusTab = false) {
+  const targetSpeed = SPEED_LEVELS.includes(speedLevel) ? speedLevel : 3;
+  activeLeaderboardSpeed = targetSpeed;
+
+  let activeTab = null;
+  for (const tab of leaderboardTabButtons) {
+    const isSelected = Number(tab.dataset.speed) === targetSpeed;
+    tab.setAttribute('aria-selected', String(isSelected));
+    tab.tabIndex = isSelected ? 0 : -1;
+    if (isSelected) {
+      activeTab = tab;
+    }
+  }
+
+  if (activeTab) {
+    leaderboardPanel.setAttribute('aria-labelledby', activeTab.id);
+    if (focusTab) {
+      activeTab.focus();
+    }
+  }
+
+  if (leaderboardStatus.textContent !== 'LOADING...') {
+    renderLeaderboardRows(leaderboardOnline);
+  }
+}
+
 function renderLeaderboardRows(online) {
   leaderboardList.innerHTML = '';
+  const entries = leaderboardsBySpeed[activeLeaderboardSpeed] || [];
+  const totalCached = SPEED_LEVELS.reduce(
+    (sum, lvl) => sum + leaderboardsBySpeed[lvl].length,
+    0
+  );
 
-  if (!online && leaderboardEntries.length === 0) {
+  if (!online && totalCached === 0) {
     leaderboardStatus.textContent = 'LEADERBOARD UNAVAILABLE OFFLINE.';
     return;
   }
 
-  if (leaderboardEntries.length === 0) {
-    leaderboardStatus.textContent = 'NO SCORES YET. BE THE FIRST!';
+  if (entries.length === 0) {
+    leaderboardStatus.textContent =
+      'SPEED ' + activeLeaderboardSpeed + ' - NO SCORES YET. BE THE FIRST!';
     return;
   }
 
   leaderboardStatus.textContent = online
-    ? 'GLOBAL TOP 20 (PERSONAL BESTS)'
-    : 'OFFLINE - SHOWING CACHED SCORES';
+    ? 'SPEED ' + activeLeaderboardSpeed + ' TOP 20 (PERSONAL BESTS)'
+    : 'OFFLINE - SPEED ' + activeLeaderboardSpeed + ' CACHED';
 
-  leaderboardEntries.forEach((entry, index) => {
+  entries.forEach((entry, index) => {
     const li = document.createElement('li');
     li.className = 'leaderboard-row';
     if (
@@ -318,6 +381,7 @@ async function openLeaderboard(returnToOverlay = null) {
   leaderboardOverlay.hidden = false;
   leaderboardStatus.textContent = 'LOADING...';
   leaderboardList.innerHTML = '';
+  selectLeaderboardTab(getCurrentSpeedLevel());
 
   const { ok } = await fetchLeaderboard();
   renderLeaderboardRows(ok);
@@ -400,12 +464,13 @@ async function handleGameOver(finalScore) {
     return;
   }
 
-  const shouldSubmit =
-    !activeSession.hasSubmitted || finalScore > activeSession.bestScore;
+  const speedLevel = getCurrentSpeedLevel();
+  const prevBest = activeSession.bestScoresBySpeed[speedLevel];
+  const shouldSubmit = prevBest === null || finalScore > prevBest;
 
   if (!shouldSubmit) {
     gameOverStatus.textContent =
-      'SESSION BEST: ' + activeSession.bestScore + ' (NOT BEATEN)';
+      'SESSION BEST (SPD ' + speedLevel + '): ' + prevBest + ' (NOT BEATEN)';
     return;
   }
 
@@ -418,6 +483,7 @@ async function handleGameOver(finalScore) {
         name: activeSession.name,
         avatarId: activeSession.avatarId,
         score: finalScore,
+        speedLevel,
         sessionId: activeSession.sessionId,
       }),
     });
@@ -427,8 +493,8 @@ async function handleGameOver(finalScore) {
     } catch {
       data = {};
     }
-    if (Array.isArray(data.entries)) {
-      leaderboardEntries = data.entries;
+    if (data.leaderboards) {
+      applyLeaderboardsPayload(data.leaderboards);
     }
 
     if (!res.ok) {
@@ -436,15 +502,14 @@ async function handleGameOver(finalScore) {
       return;
     }
 
-    activeSession.hasSubmitted = true;
-    if (finalScore > activeSession.bestScore) {
-      activeSession.bestScore = finalScore;
+    if (prevBest === null || finalScore > prevBest) {
+      activeSession.bestScoresBySpeed[speedLevel] = finalScore;
     }
 
     if (data.updated) {
-      gameOverStatus.textContent = 'SAVED TO GLOBAL TOP 20!';
+      gameOverStatus.textContent = 'SAVED TO SPD ' + speedLevel + ' TOP 20!';
     } else {
-      gameOverStatus.textContent = 'SCORE DID NOT REACH TOP 20.';
+      gameOverStatus.textContent = 'SCORE DID NOT REACH SPD ' + speedLevel + ' TOP 20.';
     }
   } catch {
     gameOverStatus.textContent = 'OFFLINE - SCORE NOT SYNCED.';
@@ -501,8 +566,7 @@ sessionForm.addEventListener('submit', async e => {
     name,
     avatarId: selectedAvatarId,
     sessionId: generateSessionId(),
-    bestScore: 0,
-    hasSubmitted: false,
+    bestScoresBySpeed: { 1: null, 2: null, 3: null, 4: null },
   };
   sessionError.textContent = '';
   updateActivePlayerBadge();
@@ -541,6 +605,33 @@ retrySessionLoadBtn.addEventListener('click', () => {
 });
 
 closeLeaderboardBtn.addEventListener('click', closeLeaderboard);
+
+leaderboardTabs.addEventListener('click', e => {
+  const tab = e.target.closest('.lb-tab');
+  if (!tab) return;
+  selectLeaderboardTab(Number(tab.dataset.speed));
+});
+
+leaderboardTabs.addEventListener('keydown', e => {
+  const currentIndex = leaderboardTabButtons.indexOf(document.activeElement);
+  if (currentIndex === -1) return;
+
+  let nextIndex = null;
+  if (e.key === 'ArrowRight') {
+    nextIndex = (currentIndex + 1) % leaderboardTabButtons.length;
+  } else if (e.key === 'ArrowLeft') {
+    nextIndex = (currentIndex - 1 + leaderboardTabButtons.length) % leaderboardTabButtons.length;
+  } else if (e.key === 'Home') {
+    nextIndex = 0;
+  } else if (e.key === 'End') {
+    nextIndex = leaderboardTabButtons.length - 1;
+  }
+
+  if (nextIndex !== null) {
+    e.preventDefault();
+    selectLeaderboardTab(Number(leaderboardTabButtons[nextIndex].dataset.speed), true);
+  }
+});
 
 playAgainBtn.addEventListener('click', () => {
   gameOverOverlay.hidden = true;

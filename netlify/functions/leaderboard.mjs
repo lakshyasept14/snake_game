@@ -1,12 +1,15 @@
 import { getStore } from '@netlify/blobs';
 
 const STORE_NAME = 'snake-leaderboard';
-const BLOB_KEY = 'top20';
+const SPEED_LEVELS = [1, 2, 3, 4];
 const MAX_ENTRIES = 20;
 const MAX_SCORE = 400; // 20x20 grid theoretical upper bound
 const MAX_AVATAR_ID = 29;
-const MAX_RETRIES = 5;
 const NAME_REGEX = /^[A-Za-z0-9]{5}$/;
+
+function blobKeyForSpeed(speedLevel) {
+  return `top20-speed-${speedLevel}`;
+}
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -56,18 +59,38 @@ function sortAndTrim(entries) {
     .slice(0, MAX_ENTRIES);
 }
 
+async function readSpeedEntries(store, speedLevel) {
+  const record = await store.getWithMetadata(blobKeyForSpeed(speedLevel), {
+    type: 'json',
+    consistency: 'strong',
+  });
+  return sortAndTrim(sanitizeEntries(record?.data));
+}
+
+async function readAllLeaderboards(store) {
+  const results = await Promise.all(
+    SPEED_LEVELS.map(async (lvl) => [String(lvl), await readSpeedEntries(store, lvl)])
+  );
+  return Object.fromEntries(results);
+}
+
+function toPublicLeaderboards(leaderboards) {
+  const out = {};
+  for (const lvl of SPEED_LEVELS) {
+    const key = String(lvl);
+    out[key] = toPublicEntries(leaderboards[key] || []);
+  }
+  return out;
+}
+
 export default async (req) => {
   const store = getStore({ name: STORE_NAME, consistency: 'strong' });
 
   if (req.method === 'GET') {
     try {
-      const record = await store.getWithMetadata(BLOB_KEY, {
-        type: 'json',
-        consistency: 'strong',
-      });
-      const entries = sortAndTrim(sanitizeEntries(record?.data));
-      return jsonResponse({ entries: toPublicEntries(entries) });
-    } catch (err) {
+      const leaderboards = await readAllLeaderboards(store);
+      return jsonResponse({ leaderboards: toPublicLeaderboards(leaderboards) });
+    } catch {
       return jsonResponse({ error: 'Failed to load leaderboard.' }, 500);
     }
   }
@@ -83,6 +106,7 @@ export default async (req) => {
     const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
     const avatarId = payload?.avatarId;
     const score = payload?.score;
+    const speedLevel = payload?.speedLevel;
     const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId.trim() : '';
 
     if (!NAME_REGEX.test(name)) {
@@ -94,37 +118,50 @@ export default async (req) => {
     if (!Number.isInteger(score) || score < 0 || score > MAX_SCORE) {
       return jsonResponse({ error: 'Invalid score.' }, 400);
     }
+    if (!Number.isInteger(speedLevel) || !SPEED_LEVELS.includes(speedLevel)) {
+      return jsonResponse({ error: 'Invalid speed level.' }, 400);
+    }
     if (!sessionId || sessionId.length > 64) {
       return jsonResponse({ error: 'Invalid session.' }, 400);
     }
 
     const nameLower = name.toLowerCase();
+    const speedKey = String(speedLevel);
 
     try {
-      const record = await store.getWithMetadata(BLOB_KEY, {
-        type: 'json',
-        consistency: 'strong',
-      });
-      const entries = sortAndTrim(sanitizeEntries(record?.data));
+      const leaderboards = await readAllLeaderboards(store);
+      const comboOwnedByOther = SPEED_LEVELS.some((lvl) =>
+        (leaderboards[String(lvl)] || []).some(
+          (item) =>
+            item.name.toLowerCase() === nameLower &&
+            item.avatarId === avatarId &&
+            item.sessionId &&
+            item.sessionId !== sessionId
+        )
+      );
+
+      if (comboOwnedByOther) {
+        return jsonResponse(
+          {
+            error: 'That name and avatar combo is already taken on the leaderboard.',
+            leaderboards: toPublicLeaderboards(leaderboards),
+          },
+          409
+        );
+      }
+
+      const entries = [...(leaderboards[speedKey] || [])];
       const existingIndex = entries.findIndex(
         (item) => item.name.toLowerCase() === nameLower && item.avatarId === avatarId
       );
 
       if (existingIndex !== -1) {
         const existing = entries[existingIndex];
-        if (existing.sessionId && existing.sessionId !== sessionId) {
-          return jsonResponse(
-            {
-              error: 'That name and avatar combo is already taken on the leaderboard.',
-              entries: toPublicEntries(entries),
-            },
-            409
-          );
-        }
         if (score <= existing.score) {
           return jsonResponse({
             updated: false,
-            entries: toPublicEntries(entries),
+            speedLevel,
+            leaderboards: toPublicLeaderboards(leaderboards),
           });
         }
         entries[existingIndex] = {
@@ -141,7 +178,8 @@ export default async (req) => {
         ) {
           return jsonResponse({
             updated: false,
-            entries: toPublicEntries(entries),
+            speedLevel,
+            leaderboards: toPublicLeaderboards(leaderboards),
           });
         }
         entries.push({
@@ -154,13 +192,9 @@ export default async (req) => {
       }
 
       const nextEntries = sortAndTrim(entries);
-      await store.setJSON(BLOB_KEY, nextEntries);
+      await store.setJSON(blobKeyForSpeed(speedLevel), nextEntries);
 
-      const verifiedRecord = await store.getWithMetadata(BLOB_KEY, {
-        type: 'json',
-        consistency: 'strong',
-      });
-      const verifiedEntries = sortAndTrim(sanitizeEntries(verifiedRecord?.data));
+      const verifiedEntries = await readSpeedEntries(store, speedLevel);
       const isPersisted = verifiedEntries.some(
         (item) =>
           item.name.toLowerCase() === nameLower &&
@@ -168,11 +202,14 @@ export default async (req) => {
           item.score >= score
       );
 
+      leaderboards[speedKey] = verifiedEntries;
+
       if (!isPersisted) {
         return jsonResponse(
           {
             error: 'Score write could not be verified. Please retry.',
-            entries: toPublicEntries(verifiedEntries),
+            speedLevel,
+            leaderboards: toPublicLeaderboards(leaderboards),
           },
           503
         );
@@ -180,7 +217,8 @@ export default async (req) => {
 
       return jsonResponse({
         updated: true,
-        entries: toPublicEntries(verifiedEntries),
+        speedLevel,
+        leaderboards: toPublicLeaderboards(leaderboards),
       });
     } catch {
       return jsonResponse({ error: 'Could not save score.' }, 500);
