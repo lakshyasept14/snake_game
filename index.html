@@ -16,16 +16,23 @@
                             <label for="speedSlider" id="speedLabel">SPEED: 3</label>
                             <input type="range" id="speedSlider" min="1" max="4" step="1" value="3" aria-valuetext="Speed 3 of 4">
                         </div>
-                        <button type="button" id="muteBtn" aria-pressed="false" aria-label="Mute sound">
-                            <svg class="icon-volume" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                                <path d="M3 9h4l5-4v14l-5-4H3V9z" fill="currentColor"/>
-                                <path d="M16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
-                            </svg>
-                            <svg class="icon-mute" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                                <path d="M3 9h4l5-4v14l-5-4H3V9z" fill="currentColor"/>
-                                <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
-                            </svg>
-                        </button>
+                        <div class="hud-actions">
+                            <button type="button" id="muteBtn" aria-pressed="false" aria-label="Mute sound">
+                                <svg class="icon-volume" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                                    <path d="M3 9h4l5-4v14l-5-4H3V9z" fill="currentColor"/>
+                                    <path d="M16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
+                                </svg>
+                                <svg class="icon-mute" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                                    <path d="M3 9h4l5-4v14l-5-4H3V9z" fill="currentColor"/>
+                                    <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
+                                </svg>
+                            </button>
+                            <button type="button" id="leaderboardBtn" class="hud-btn" aria-label="Open Top 20 Leaderboard">RANKS</button>
+                            <div id="activePlayerBadge" class="player-badge" hidden>
+                                <span id="activePlayerAvatar" class="badge-avatar"></span>
+                                <span id="activePlayerName"></span>
+                            </div>
+                        </div>
                     </div>
                     <div class="hud-scores">
                         <div id="scoreBox">Score: 0</div>
@@ -33,8 +40,72 @@
                     </div>
                 </div>
                 <div id="board"></div>
+
+                <!-- Session Setup Overlay -->
+                <div id="sessionOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="sessionTitle">
+                    <div class="overlay-card">
+                        <h2 id="sessionTitle" class="overlay-title">NEW SESSION</h2>
+                        <p class="overlay-subtitle">ENTER 5-CHAR ALPHANUMERIC TAG &amp; PICK AVATAR</p>
+
+                        <form id="sessionForm" class="session-form" novalidate>
+                            <div class="name-field">
+                                <label for="playerNameInput" class="field-label">PLAYER TAG (5 CHARS)</label>
+                                <input
+                                    type="text"
+                                    id="playerNameInput"
+                                    class="retro-input"
+                                    maxlength="5"
+                                    minlength="5"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    placeholder="SNAK1"
+                                    aria-describedby="sessionError"
+                                >
+                            </div>
+
+                            <div class="avatar-section">
+                                <span class="field-label">CHOOSE AVATAR (30)</span>
+                                <div id="avatarGrid" class="avatar-grid" role="radiogroup" aria-label="Choose pixel avatar"></div>
+                            </div>
+
+                            <p id="sessionError" class="overlay-error" role="alert" aria-live="polite"></p>
+
+                            <div class="overlay-actions">
+                                <button type="submit" id="startSessionBtn" class="retro-btn retro-btn-primary">START SESSION</button>
+                                <button type="button" id="setupRanksBtn" class="retro-btn">TOP 20</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Game Over Overlay -->
+                <div id="gameOverOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" hidden>
+                    <div class="overlay-card overlay-card-compact">
+                        <h2 id="gameOverTitle" class="overlay-title">GAME OVER</h2>
+                        <p id="gameOverScoreText" class="overlay-score">SCORE: 0</p>
+                        <p id="gameOverStatus" class="overlay-status"></p>
+                        <div class="overlay-actions">
+                            <button type="button" id="playAgainBtn" class="retro-btn retro-btn-primary">PLAY AGAIN</button>
+                            <button type="button" id="gameOverRanksBtn" class="retro-btn">TOP 20</button>
+                            <button type="button" id="endSessionBtn" class="retro-btn retro-btn-danger">END SESSION</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leaderboard Overlay -->
+                <div id="leaderboardOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="leaderboardTitle" hidden>
+                    <div class="overlay-card">
+                        <div class="leaderboard-header">
+                            <h2 id="leaderboardTitle" class="overlay-title">TOP 20</h2>
+                            <button type="button" id="closeLeaderboardBtn" class="retro-btn">CLOSE</button>
+                        </div>
+                        <p id="leaderboardStatus" class="overlay-status">LOADING...</p>
+                        <ol id="leaderboardList" class="leaderboard-list"></ol>
+                    </div>
+                </div>
             </div>
     </div>
 </body>
+<script src="JS/avatars.js"></script>
 <script src="JS/script.js"></script>
 </html>

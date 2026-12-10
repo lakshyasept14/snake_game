@@ -22,6 +22,15 @@ const musicSound = new Audio('Assets/music.mp3');
 const allSounds = [foodSound, gameOverSound, moveSound, musicSound];
 let isMuted = false;
 
+const LEADERBOARD_ENDPOINT = '/.netlify/functions/leaderboard';
+const NAME_REGEX = /^[A-Za-z0-9]{5}$/;
+
+let activeSession = null;
+let leaderboardEntries = [];
+let selectedAvatarId = null;
+let leaderboardReturnOverlay = null;
+let isSubmittingSession = false;
+
 
 // Game Functions:-
 function main(ctime) {
@@ -76,7 +85,6 @@ function gameEngine() {
     score += 1;
     if (score > hiscoreval) {
       hiscoreval = score;
-      localStorage.setItem('hiScore', JSON.stringify(hiscoreval));
       hiScore.innerHTML = 'Hi-Score: ' + hiscoreval;
     }
     scoreBox.innerHTML = 'Score: ' + score;
@@ -93,16 +101,17 @@ function gameEngine() {
 
   // Part 1: Updating the snake array:-
   if (Collides(snakeArr)) {
+    const finalScore = score;
     gameOverSound.play();
     musicSound.pause();
     inputStepDirection = { x: 0, y: 0 };
     isGameRunning = false;
     speedSlider.disabled = false;
-    alert('Game over, press any key to play again.');
     snakeArr = [{ x: 13, y: 15 }];
     score = 0;
     bgMusicAlreadyPlayed = false;
     scoreBox.innerHTML = 'Score: ' + score;
+    handleGameOver(finalScore);
   } else if (ateFood) {
     food = generateFoodPosition(snakeArr) ?? food;
   }
@@ -132,19 +141,360 @@ function gameEngine() {
 
 
 // Main Logic of the game:-
-let hiscore = localStorage.getItem('hiScore');
-if (hiscore === null) {
-  hiscoreval = 0;
-  localStorage.setItem('hiScore', JSON.stringify(hiscoreval));
-}
-else {
-  hiscoreval = JSON.parse(hiscore);
-  hiScore.innerHTML = 'Hi-Score: ' + hiscore;
-}
+hiscoreval = 0;
+hiScore.innerHTML = 'Hi-Score: 0';
 
 const speedSlider = document.getElementById('speedSlider');
 const speedLabel = document.getElementById('speedLabel');
 const muteBtn = document.getElementById('muteBtn');
+const leaderboardBtn = document.getElementById('leaderboardBtn');
+const activePlayerBadge = document.getElementById('activePlayerBadge');
+const activePlayerAvatar = document.getElementById('activePlayerAvatar');
+const activePlayerName = document.getElementById('activePlayerName');
+
+const sessionOverlay = document.getElementById('sessionOverlay');
+const sessionForm = document.getElementById('sessionForm');
+const playerNameInput = document.getElementById('playerNameInput');
+const avatarGrid = document.getElementById('avatarGrid');
+const sessionError = document.getElementById('sessionError');
+const startSessionBtn = document.getElementById('startSessionBtn');
+const setupRanksBtn = document.getElementById('setupRanksBtn');
+
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const gameOverScoreText = document.getElementById('gameOverScoreText');
+const gameOverStatus = document.getElementById('gameOverStatus');
+const playAgainBtn = document.getElementById('playAgainBtn');
+const gameOverRanksBtn = document.getElementById('gameOverRanksBtn');
+const endSessionBtn = document.getElementById('endSessionBtn');
+
+const leaderboardOverlay = document.getElementById('leaderboardOverlay');
+const closeLeaderboardBtn = document.getElementById('closeLeaderboardBtn');
+const leaderboardStatus = document.getElementById('leaderboardStatus');
+const leaderboardList = document.getElementById('leaderboardList');
+
+function generateSessionId() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  return 'sess-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function isAnyOverlayOpen() {
+  return !sessionOverlay.hidden || !gameOverOverlay.hidden || !leaderboardOverlay.hidden;
+}
+
+function isComboTaken(name, avatarId) {
+  if (!NAME_REGEX.test(name) || avatarId === null) {
+    return false;
+  }
+  const nameLower = name.toLowerCase();
+  return leaderboardEntries.some(
+    entry => entry.name.toLowerCase() === nameLower && entry.avatarId === avatarId
+  );
+}
+
+async function fetchLeaderboard() {
+  try {
+    const res = await fetch(LEADERBOARD_ENDPOINT, { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error('HTTP ' + res.status);
+    }
+    const data = await res.json();
+    if (Array.isArray(data.entries)) {
+      leaderboardEntries = data.entries;
+      return { ok: true, entries: leaderboardEntries };
+    }
+    return { ok: false, entries: leaderboardEntries };
+  } catch {
+    return { ok: false, entries: leaderboardEntries };
+  }
+}
+
+function renderAvatarGrid() {
+  avatarGrid.innerHTML = '';
+  const currentName = playerNameInput.value.trim();
+
+  for (let i = 0; i < AVATAR_COUNT; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'avatar-option';
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-label', getAvatarName(i));
+    btn.setAttribute('aria-checked', String(selectedAvatarId === i));
+
+    const taken = isComboTaken(currentName, i);
+    if (taken) {
+      btn.disabled = true;
+      btn.classList.add('avatar-taken');
+      btn.title = getAvatarName(i) + ' (taken for ' + currentName.toUpperCase() + ')';
+      if (selectedAvatarId === i) {
+        selectedAvatarId = null;
+        btn.setAttribute('aria-checked', 'false');
+      }
+    } else {
+      btn.title = getAvatarName(i);
+    }
+
+    btn.appendChild(createAvatarSvg(i, 'avatar-svg'));
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      selectedAvatarId = i;
+      sessionError.textContent = '';
+      renderAvatarGrid();
+    });
+    avatarGrid.appendChild(btn);
+  }
+}
+
+function renderLeaderboardRows(online) {
+  leaderboardList.innerHTML = '';
+
+  if (!online && leaderboardEntries.length === 0) {
+    leaderboardStatus.textContent = 'LEADERBOARD UNAVAILABLE OFFLINE.';
+    return;
+  }
+
+  if (leaderboardEntries.length === 0) {
+    leaderboardStatus.textContent = 'NO SCORES YET. BE THE FIRST!';
+    return;
+  }
+
+  leaderboardStatus.textContent = online
+    ? 'GLOBAL TOP 20 (PERSONAL BESTS)'
+    : 'OFFLINE - SHOWING CACHED SCORES';
+
+  leaderboardEntries.forEach((entry, index) => {
+    const li = document.createElement('li');
+    li.className = 'leaderboard-row';
+    if (
+      activeSession &&
+      entry.name.toLowerCase() === activeSession.name.toLowerCase() &&
+      entry.avatarId === activeSession.avatarId
+    ) {
+      li.classList.add('is-self');
+    }
+
+    const rankEl = document.createElement('span');
+    rankEl.className = 'lb-rank';
+    rankEl.textContent = '#' + (index + 1);
+
+    const avatarEl = document.createElement('span');
+    avatarEl.className = 'lb-avatar';
+    avatarEl.appendChild(createAvatarSvg(entry.avatarId, 'avatar-svg'));
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'lb-name';
+    nameEl.textContent = entry.name.toUpperCase();
+
+    const scoreEl = document.createElement('span');
+    scoreEl.className = 'lb-score';
+    scoreEl.textContent = String(entry.score);
+
+    li.appendChild(rankEl);
+    li.appendChild(avatarEl);
+    li.appendChild(nameEl);
+    li.appendChild(scoreEl);
+    leaderboardList.appendChild(li);
+  });
+}
+
+async function openLeaderboard(returnToOverlay = null) {
+  leaderboardReturnOverlay = returnToOverlay;
+  if (returnToOverlay) {
+    returnToOverlay.hidden = true;
+  }
+  leaderboardOverlay.hidden = false;
+  leaderboardStatus.textContent = 'LOADING...';
+  leaderboardList.innerHTML = '';
+
+  const { ok } = await fetchLeaderboard();
+  renderLeaderboardRows(ok);
+  closeLeaderboardBtn.focus();
+}
+
+function closeLeaderboard() {
+  leaderboardOverlay.hidden = true;
+  if (leaderboardReturnOverlay) {
+    leaderboardReturnOverlay.hidden = false;
+    leaderboardReturnOverlay = null;
+  }
+}
+
+function updateActivePlayerBadge() {
+  if (!activeSession) {
+    activePlayerBadge.hidden = true;
+    activePlayerAvatar.innerHTML = '';
+    activePlayerName.textContent = '';
+    return;
+  }
+  activePlayerAvatar.innerHTML = '';
+  activePlayerAvatar.appendChild(createAvatarSvg(activeSession.avatarId, 'avatar-svg'));
+  activePlayerName.textContent = activeSession.name.toUpperCase();
+  activePlayerBadge.hidden = false;
+}
+
+function resetSessionHiScore() {
+  hiscoreval = 0;
+  hiScore.innerHTML = 'Hi-Score: ' + hiscoreval;
+}
+
+function openSessionSetup() {
+  activeSession = null;
+  selectedAvatarId = null;
+  playerNameInput.value = '';
+  sessionError.textContent = '';
+  resetSessionHiScore();
+  updateActivePlayerBadge();
+  gameOverOverlay.hidden = true;
+  leaderboardOverlay.hidden = true;
+  sessionOverlay.hidden = false;
+  renderAvatarGrid();
+  fetchLeaderboard().then(() => {
+    renderAvatarGrid();
+  });
+  playerNameInput.focus();
+}
+
+async function handleGameOver(finalScore) {
+  gameOverScoreText.textContent = 'SCORE: ' + finalScore;
+  gameOverStatus.textContent = 'SAVING SCORE...';
+  gameOverOverlay.hidden = false;
+  playAgainBtn.focus();
+
+  if (!activeSession) {
+    gameOverStatus.textContent = 'NO ACTIVE SESSION.';
+    return;
+  }
+
+  const shouldSubmit =
+    !activeSession.hasSubmitted || finalScore > activeSession.bestScore;
+
+  if (!shouldSubmit) {
+    gameOverStatus.textContent =
+      'SESSION BEST: ' + activeSession.bestScore + ' (NOT BEATEN)';
+    return;
+  }
+
+  try {
+    const res = await fetch(LEADERBOARD_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: activeSession.name,
+        avatarId: activeSession.avatarId,
+        score: finalScore,
+        sessionId: activeSession.sessionId,
+      }),
+    });
+    const data = await res.json();
+    if (Array.isArray(data.entries)) {
+      leaderboardEntries = data.entries;
+    }
+
+    if (!res.ok) {
+      gameOverStatus.textContent = data.error || 'COULD NOT SAVE SCORE.';
+      return;
+    }
+
+    activeSession.hasSubmitted = true;
+    if (finalScore > activeSession.bestScore) {
+      activeSession.bestScore = finalScore;
+    }
+
+    if (data.updated) {
+      gameOverStatus.textContent = 'SAVED TO GLOBAL TOP 20!';
+    } else {
+      gameOverStatus.textContent = 'SCORE DID NOT REACH TOP 20.';
+    }
+  } catch {
+    gameOverStatus.textContent = 'OFFLINE - SCORE NOT SYNCED.';
+  }
+}
+
+playerNameInput.addEventListener('input', () => {
+  const cleaned = playerNameInput.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (playerNameInput.value !== cleaned) {
+    playerNameInput.value = cleaned;
+  }
+  sessionError.textContent = '';
+  renderAvatarGrid();
+});
+
+sessionForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (isSubmittingSession) return;
+
+  const name = playerNameInput.value.trim().toUpperCase();
+  if (!NAME_REGEX.test(name)) {
+    sessionError.textContent = 'TAG MUST BE EXACTLY 5 ALPHANUMERIC CHARS.';
+    playerNameInput.focus();
+    return;
+  }
+  if (selectedAvatarId === null || selectedAvatarId < 0 || selectedAvatarId >= AVATAR_COUNT) {
+    sessionError.textContent = 'PLEASE PICK 1 OF THE 30 AVATARS.';
+    return;
+  }
+
+  isSubmittingSession = true;
+  startSessionBtn.disabled = true;
+  sessionError.textContent = 'CHECKING LEADERBOARD...';
+
+  await fetchLeaderboard();
+  renderAvatarGrid();
+
+  isSubmittingSession = false;
+  startSessionBtn.disabled = false;
+
+  if (isComboTaken(name, selectedAvatarId)) {
+    sessionError.textContent = 'NAME + AVATAR COMBO ALREADY ON TOP 20!';
+    return;
+  }
+
+  activeSession = {
+    name,
+    avatarId: selectedAvatarId,
+    sessionId: generateSessionId(),
+    bestScore: 0,
+    hasSubmitted: false,
+  };
+  sessionError.textContent = '';
+  updateActivePlayerBadge();
+  sessionOverlay.hidden = true;
+});
+
+setupRanksBtn.addEventListener('click', () => {
+  openLeaderboard(sessionOverlay);
+});
+
+gameOverRanksBtn.addEventListener('click', () => {
+  openLeaderboard(gameOverOverlay);
+});
+
+leaderboardBtn.addEventListener('click', () => {
+  if (isGameRunning) return;
+  if (!leaderboardOverlay.hidden) {
+    closeLeaderboard();
+    return;
+  }
+  const currentOverlay = !sessionOverlay.hidden
+    ? sessionOverlay
+    : !gameOverOverlay.hidden
+      ? gameOverOverlay
+      : null;
+  openLeaderboard(currentOverlay);
+});
+
+closeLeaderboardBtn.addEventListener('click', closeLeaderboard);
+
+playAgainBtn.addEventListener('click', () => {
+  gameOverOverlay.hidden = true;
+});
+
+endSessionBtn.addEventListener('click', () => {
+  openSessionSetup();
+});
+
+openSessionSetup();
 
 function syncMuteButton() {
   allSounds.forEach(sound => {
@@ -185,12 +535,23 @@ speedSlider.addEventListener('pointerup', () => {
 
 window.requestAnimationFrame(main);
 window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !leaderboardOverlay.hidden) {
+    closeLeaderboard();
+    return;
+  }
+  if (!activeSession || isAnyOverlayOpen()) {
+    return;
+  }
   if (e.target === speedSlider || (e.target === muteBtn && (e.key === 'Enter' || e.key === ' '))) {
     return;
   }
+  const arrowKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  if (!arrowKeys.includes(e.key)) {
+    return;
+  }
+  e.preventDefault();
   isGameRunning = true;
   speedSlider.disabled = true;
-  inputStepDirection = { x: 0, y: 1 }           // Start the game.
   if (bgMusicAlreadyPlayed === false) {
     bgMusicAlreadyPlayed = true;
     musicSound.play();

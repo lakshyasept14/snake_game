@@ -242,3 +242,323 @@
     border: 2px solid maroon ;
     border-radius: 5px;
 }
+
+.hud-actions{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.hud-btn{
+    padding: 3px 6px;
+    border: 2px solid black;
+    border-radius: 3px;
+    background-color: rgb(35, 5, 5);
+    color: aliceblue;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 9px;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.hud-btn:hover{
+    border-color: rgb(99, 138, 27);
+    color: #ffdc00;
+}
+
+.hud-btn:focus-visible{
+    outline: 2px solid aliceblue;
+    outline-offset: 2px;
+}
+
+.player-badge{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px;
+    border: 2px solid black;
+    border-radius: 3px;
+    background-color: rgb(35, 5, 5);
+    color: #01ff70;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 9px;
+}
+
+.player-badge[hidden]{
+    display: none;
+}
+
+.badge-avatar{
+    width: 14px;
+    height: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.avatar-svg{
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Overlays (siblings of #board inside #boardBg) */
+.board-overlay{
+    position: absolute;
+    margin-top: 8%;
+    height: 90%;
+    width: calc(100% - calc(2 * var(--boardBgPadding)));
+    z-index: 20;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    box-sizing: border-box;
+
+    background: rgba(35, 5, 5, 0.9);
+    border: 2px solid black;
+    border-radius: 4px;
+    color: aliceblue;
+    font-family: 'Press Start 2P', cursive;
+}
+
+.board-overlay[hidden]{
+    display: none;
+}
+
+.overlay-card{
+    width: 100%;
+    max-width: 540px;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    box-sizing: border-box;
+    background-color: rgb(61, 27, 27);
+    border: 3px solid rgb(35, 5, 5);
+    outline: 2px solid black;
+    border-radius: 4px;
+    overflow-y: auto;
+}
+
+.overlay-card-compact{
+    max-width: 420px;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+    padding: 20px 16px;
+}
+
+.overlay-title{
+    font-size: 16px;
+    color: #ffdc00;
+    letter-spacing: 1px;
+}
+
+.overlay-subtitle{
+    font-size: 9px;
+    line-height: 1.5;
+    color: aliceblue;
+}
+
+.overlay-score{
+    font-size: 13px;
+    color: #01ff70;
+}
+
+.overlay-status{
+    font-size: 10px;
+    line-height: 1.6;
+    color: aliceblue;
+    min-height: 16px;
+}
+
+.overlay-error{
+    font-size: 10px;
+    line-height: 1.6;
+    color: #ff4136;
+    min-height: 16px;
+}
+
+.session-form{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.name-field,
+.avatar-section{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.field-label{
+    font-size: 9px;
+    color: aliceblue;
+}
+
+.retro-input{
+    width: 160px;
+    padding: 7px 9px;
+    border: 2px solid black;
+    border-radius: 3px;
+    background-color: rgb(35, 5, 5);
+    color: #01ff70;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.retro-input:focus{
+    outline: 2px solid aliceblue;
+    outline-offset: 2px;
+}
+
+.avatar-grid{
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+}
+
+.avatar-option{
+    position: relative;
+    aspect-ratio: 1;
+    padding: 5px;
+    border: 2px solid black;
+    border-radius: 4px;
+    background-color: rgb(35, 5, 5);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.avatar-option:hover:not(:disabled){
+    border-color: rgb(99, 138, 27);
+}
+
+.avatar-option[aria-checked="true"]{
+    border-color: #ffdc00;
+    background-color: rgb(7, 65, 7);
+    box-shadow: 0 0 0 1px #ffdc00;
+}
+
+.avatar-option:disabled,
+.avatar-option.avatar-taken{
+    opacity: 0.35;
+    cursor: not-allowed;
+    border-color: #ff4136;
+}
+
+.avatar-option:focus-visible{
+    outline: 2px solid aliceblue;
+    outline-offset: 2px;
+}
+
+.overlay-actions{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+}
+
+.overlay-card-compact .overlay-actions{
+    justify-content: center;
+}
+
+.retro-btn{
+    padding: 8px 10px;
+    border: 2px solid black;
+    border-radius: 3px;
+    background-color: rgb(35, 5, 5);
+    color: aliceblue;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 10px;
+    cursor: pointer;
+}
+
+.retro-btn:hover:not(:disabled){
+    border-color: rgb(99, 138, 27);
+    color: #ffdc00;
+}
+
+.retro-btn:disabled{
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.retro-btn-primary{
+    background-color: rgb(7, 65, 7);
+    color: aliceblue;
+}
+
+.retro-btn-primary:hover:not(:disabled){
+    background-color: rgb(2, 55, 12);
+    border-color: #01ff70;
+    color: #01ff70;
+}
+
+.retro-btn-danger{
+    border-color: maroon;
+    color: #ff851b;
+}
+
+.leaderboard-header{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.leaderboard-list{
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 48vmin;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.leaderboard-row{
+    display: grid;
+    grid-template-columns: 38px 22px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border: 2px solid black;
+    border-radius: 3px;
+    background-color: rgb(35, 5, 5);
+    font-size: 10px;
+}
+
+.leaderboard-row.is-self{
+    border-color: #01ff70;
+    background-color: rgb(7, 65, 7);
+}
+
+.lb-rank{
+    color: #ffdc00;
+}
+
+.lb-avatar{
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lb-name{
+    color: aliceblue;
+    letter-spacing: 1px;
+}
+
+.lb-score{
+    color: #01ff70;
+}
