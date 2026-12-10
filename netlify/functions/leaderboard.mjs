@@ -57,11 +57,14 @@ function sortAndTrim(entries) {
 }
 
 export default async (req) => {
-  const store = getStore(STORE_NAME);
+  const store = getStore({ name: STORE_NAME, consistency: 'strong' });
 
   if (req.method === 'GET') {
     try {
-      const record = await store.getWithMetadata(BLOB_KEY, { type: 'json' });
+      const record = await store.getWithMetadata(BLOB_KEY, {
+        type: 'json',
+        consistency: 'strong',
+      });
       const entries = sortAndTrim(sanitizeEntries(record?.data));
       return jsonResponse({ entries: toPublicEntries(entries) });
     } catch (err) {
@@ -97,8 +100,11 @@ export default async (req) => {
 
     const nameLower = name.toLowerCase();
 
-    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-      const record = await store.getWithMetadata(BLOB_KEY, { type: 'json' });
+    try {
+      const record = await store.getWithMetadata(BLOB_KEY, {
+        type: 'json',
+        consistency: 'strong',
+      });
       const entries = sortAndTrim(sanitizeEntries(record?.data));
       const existingIndex = entries.findIndex(
         (item) => item.name.toLowerCase() === nameLower && item.avatarId === avatarId
@@ -148,20 +154,37 @@ export default async (req) => {
       }
 
       const nextEntries = sortAndTrim(entries);
-      const writeOptions = record?.etag
-        ? { onlyIfMatch: record.etag }
-        : { onlyIfNew: true };
+      await store.setJSON(BLOB_KEY, nextEntries);
 
-      const result = await store.setJSON(BLOB_KEY, nextEntries, writeOptions);
-      if (result.modified) {
-        return jsonResponse({
-          updated: true,
-          entries: toPublicEntries(nextEntries),
-        });
+      const verifiedRecord = await store.getWithMetadata(BLOB_KEY, {
+        type: 'json',
+        consistency: 'strong',
+      });
+      const verifiedEntries = sortAndTrim(sanitizeEntries(verifiedRecord?.data));
+      const isPersisted = verifiedEntries.some(
+        (item) =>
+          item.name.toLowerCase() === nameLower &&
+          item.avatarId === avatarId &&
+          item.score >= score
+      );
+
+      if (!isPersisted) {
+        return jsonResponse(
+          {
+            error: 'Score write could not be verified. Please retry.',
+            entries: toPublicEntries(verifiedEntries),
+          },
+          503
+        );
       }
-    }
 
-    return jsonResponse({ error: 'Busy leaderboard, please retry.' }, 409);
+      return jsonResponse({
+        updated: true,
+        entries: toPublicEntries(verifiedEntries),
+      });
+    } catch {
+      return jsonResponse({ error: 'Could not save score.' }, 500);
+    }
   }
 
   return jsonResponse({ error: 'Method not allowed.' }, 405);
