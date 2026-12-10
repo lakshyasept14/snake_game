@@ -515,6 +515,59 @@
     gap: 8px;
 }
 
+.leaderboard-tabs{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.lb-tab{
+    position: relative;
+    padding: 7px 6px 9px;
+    border: 2px solid black;
+    border-radius: 3px;
+    background-color: rgb(35, 5, 5);
+    color: aliceblue;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 9px;
+    cursor: pointer;
+    text-align: center;
+}
+
+.lb-tab:hover{
+    border-color: rgb(99, 138, 27);
+    color: #ffdc00;
+}
+
+.lb-tab[aria-selected="true"]{
+    background-color: rgb(7, 65, 7);
+    border-color: #01ff70;
+    color: #ffdc00;
+}
+
+.lb-tab[aria-selected="true"]::after{
+    content: "";
+    position: absolute;
+    inset: auto 4px 2px;
+    border-block-end: 3px solid #ffdc00;
+}
+
+.lb-tab:focus-visible{
+    outline: 2px solid aliceblue;
+    outline-offset: 2px;
+}
+
+.leaderboard-panel{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.leaderboard-panel:focus-visible{
+    outline: 2px solid aliceblue;
+    outline-offset: 2px;
+}
+
 .leaderboard-list{
     list-style: none;
     display: flex;
