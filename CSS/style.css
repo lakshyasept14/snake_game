@@ -402,6 +402,38 @@ dialog.board-overlay:not([open]){
     gap: 10px;
 }
 
+#sessionOverlay{
+    padding: 0 14px;
+}
+
+#sessionOverlay .overlay-card{
+    height: 75%;
+    overflow: hidden;
+}
+
+#sessionOverlay .overlay-title,
+#sessionOverlay .overlay-subtitle,
+#sessionOverlay .name-field,
+#sessionOverlay .avatar-section .field-label,
+#sessionOverlay .overlay-error,
+#sessionOverlay .overlay-actions{
+    flex-shrink: 0;
+}
+
+#sessionOverlay .session-form,
+#sessionOverlay .avatar-section{
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#sessionOverlay .avatar-grid{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 6px 4px 4px;
+}
+
 .name-field,
 .avatar-section{
     display: flex;
