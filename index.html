@@ -41,8 +41,20 @@
                 </div>
                 <div id="board"></div>
 
+                <!-- Start Game Dialog -->
+                <dialog id="startOverlay" class="board-overlay" aria-labelledby="startTitle">
+                    <div class="overlay-card overlay-card-compact">
+                        <h1 id="startTitle" class="overlay-title">SNAKE GAME</h1>
+                        <p class="overlay-subtitle">READY TO PLAY?</p>
+                        <div class="overlay-actions">
+                            <button type="button" id="playGameBtn" class="retro-btn retro-btn-primary" autofocus>PLAY GAME</button>
+                            <button type="button" id="startRanksBtn" class="retro-btn">TOP 20</button>
+                        </div>
+                    </div>
+                </dialog>
+
                 <!-- Session Loader Overlay -->
-                <div id="sessionLoaderOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="sessionLoaderTitle" aria-busy="true">
+                <div id="sessionLoaderOverlay" class="board-overlay" role="dialog" aria-modal="true" aria-labelledby="sessionLoaderTitle" aria-busy="false" hidden>
                     <div class="overlay-card overlay-card-compact">
                         <h2 id="sessionLoaderTitle" class="overlay-title">LOADING</h2>
                         <progress id="sessionLoaderSpinner" class="loading-spinner" aria-label="Loading global leaderboard"></progress>
