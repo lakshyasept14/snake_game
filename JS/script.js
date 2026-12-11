@@ -156,6 +156,10 @@ const activePlayerBadge = document.getElementById('activePlayerBadge');
 const activePlayerAvatar = document.getElementById('activePlayerAvatar');
 const activePlayerName = document.getElementById('activePlayerName');
 
+const startOverlay = document.getElementById('startOverlay');
+const playGameBtn = document.getElementById('playGameBtn');
+const startRanksBtn = document.getElementById('startRanksBtn');
+
 const sessionLoaderOverlay = document.getElementById('sessionLoaderOverlay');
 const sessionLoaderSpinner = document.getElementById('sessionLoaderSpinner');
 const sessionLoaderStatus = document.getElementById('sessionLoaderStatus');
@@ -192,12 +196,31 @@ function generateSessionId() {
   return 'sess-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
 }
 
+function isOverlayVisible(el) {
+  return el.tagName === 'DIALOG' ? el.open : !el.hidden;
+}
+
+function setOverlayVisible(el, visible) {
+  if (el.tagName === 'DIALOG') {
+    if (visible) {
+      if (!el.open) {
+        el.show();
+      }
+    } else if (el.open) {
+      el.close();
+    }
+  } else {
+    el.hidden = !visible;
+  }
+}
+
 function isAnyOverlayOpen() {
   return (
-    !sessionLoaderOverlay.hidden ||
-    !sessionOverlay.hidden ||
-    !gameOverOverlay.hidden ||
-    !leaderboardOverlay.hidden
+    isOverlayVisible(startOverlay) ||
+    isOverlayVisible(sessionLoaderOverlay) ||
+    isOverlayVisible(sessionOverlay) ||
+    isOverlayVisible(gameOverOverlay) ||
+    isOverlayVisible(leaderboardOverlay)
   );
 }
 
@@ -376,7 +399,7 @@ function renderLeaderboardRows(online) {
 async function openLeaderboard(returnToOverlay = null) {
   leaderboardReturnOverlay = returnToOverlay;
   if (returnToOverlay) {
-    returnToOverlay.hidden = true;
+    setOverlayVisible(returnToOverlay, false);
   }
   leaderboardOverlay.hidden = false;
   leaderboardStatus.textContent = 'LOADING...';
@@ -391,7 +414,7 @@ async function openLeaderboard(returnToOverlay = null) {
 function closeLeaderboard() {
   leaderboardOverlay.hidden = true;
   if (leaderboardReturnOverlay) {
-    leaderboardReturnOverlay.hidden = false;
+    setOverlayVisible(leaderboardReturnOverlay, true);
     leaderboardReturnOverlay = null;
   }
 }
@@ -414,6 +437,22 @@ function resetSessionHiScore() {
   hiScore.innerHTML = 'Hi-Score: ' + hiscoreval;
 }
 
+function openStartPrompt() {
+  ++sessionLoadToken;
+  activeSession = null;
+  selectedAvatarId = null;
+  playerNameInput.value = '';
+  sessionError.textContent = '';
+  resetSessionHiScore();
+  updateActivePlayerBadge();
+  setOverlayVisible(sessionLoaderOverlay, false);
+  setOverlayVisible(sessionOverlay, false);
+  setOverlayVisible(gameOverOverlay, false);
+  setOverlayVisible(leaderboardOverlay, false);
+  setOverlayVisible(startOverlay, true);
+  playGameBtn.focus();
+}
+
 async function openSessionSetup() {
   const token = ++sessionLoadToken;
   activeSession = null;
@@ -422,9 +461,10 @@ async function openSessionSetup() {
   sessionError.textContent = '';
   resetSessionHiScore();
   updateActivePlayerBadge();
-  gameOverOverlay.hidden = true;
-  leaderboardOverlay.hidden = true;
-  sessionOverlay.hidden = true;
+  setOverlayVisible(startOverlay, false);
+  setOverlayVisible(gameOverOverlay, false);
+  setOverlayVisible(leaderboardOverlay, false);
+  setOverlayVisible(sessionOverlay, false);
 
   sessionLoaderOverlay.hidden = false;
   sessionLoaderOverlay.setAttribute('aria-busy', 'true');
@@ -573,6 +613,14 @@ sessionForm.addEventListener('submit', async e => {
   sessionOverlay.hidden = true;
 });
 
+playGameBtn.addEventListener('click', () => {
+  openSessionSetup();
+});
+
+startRanksBtn.addEventListener('click', () => {
+  openLeaderboard(startOverlay);
+});
+
 setupRanksBtn.addEventListener('click', () => {
   openLeaderboard(sessionOverlay);
 });
@@ -590,13 +638,15 @@ leaderboardBtn.addEventListener('click', () => {
     closeLeaderboard();
     return;
   }
-  const currentOverlay = !sessionLoaderOverlay.hidden
-    ? sessionLoaderOverlay
-    : !sessionOverlay.hidden
-      ? sessionOverlay
-      : !gameOverOverlay.hidden
-        ? gameOverOverlay
-        : null;
+  const currentOverlay = isOverlayVisible(startOverlay)
+    ? startOverlay
+    : isOverlayVisible(sessionLoaderOverlay)
+      ? sessionLoaderOverlay
+      : isOverlayVisible(sessionOverlay)
+        ? sessionOverlay
+        : isOverlayVisible(gameOverOverlay)
+          ? gameOverOverlay
+          : null;
   openLeaderboard(currentOverlay);
 });
 
@@ -638,10 +688,10 @@ playAgainBtn.addEventListener('click', () => {
 });
 
 endSessionBtn.addEventListener('click', () => {
-  openSessionSetup();
+  openStartPrompt();
 });
 
-openSessionSetup();
+openStartPrompt();
 
 function syncMuteButton() {
   allSounds.forEach(sound => {
