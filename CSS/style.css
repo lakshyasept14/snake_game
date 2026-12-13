@@ -304,6 +304,46 @@
 }
 
 /* Overlays (siblings of #board inside #boardBg) */
+.start-hint{
+    position: absolute;
+    top: 53%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    pointer-events: none;
+    max-width: 82%;
+    padding: 10px 14px;
+    box-sizing: border-box;
+    background: rgba(35, 5, 5, 0.88);
+    border: 2px solid black;
+    outline: 2px solid #ffdc00;
+    border-radius: 4px;
+    color: #ffdc00;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 11px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.start-hint[hidden]{
+    display: none;
+}
+
+@media (prefers-reduced-motion: no-preference){
+    .start-hint{
+        animation: start-hint-pulse 1.4s ease-in-out infinite;
+    }
+}
+
+@keyframes start-hint-pulse{
+    0%, 100%{
+        opacity: 1;
+    }
+    50%{
+        opacity: 0.65;
+    }
+}
+
 .board-overlay{
     position: absolute;
     margin-top: 8%;
