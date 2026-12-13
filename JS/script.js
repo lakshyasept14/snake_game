@@ -181,6 +181,7 @@ const playAgainBtn = document.getElementById('playAgainBtn');
 const gameOverRanksBtn = document.getElementById('gameOverRanksBtn');
 const endSessionBtn = document.getElementById('endSessionBtn');
 
+const startHint = document.getElementById('startHint');
 const leaderboardOverlay = document.getElementById('leaderboardOverlay');
 const closeLeaderboardBtn = document.getElementById('closeLeaderboardBtn');
 const leaderboardTabs = document.getElementById('leaderboardTabs');
@@ -445,6 +446,7 @@ function openStartPrompt() {
   sessionError.textContent = '';
   resetSessionHiScore();
   updateActivePlayerBadge();
+  startHint.hidden = true;
   setOverlayVisible(sessionLoaderOverlay, false);
   setOverlayVisible(sessionOverlay, false);
   setOverlayVisible(gameOverOverlay, false);
@@ -461,6 +463,7 @@ async function openSessionSetup() {
   sessionError.textContent = '';
   resetSessionHiScore();
   updateActivePlayerBadge();
+  startHint.hidden = true;
   setOverlayVisible(startOverlay, false);
   setOverlayVisible(gameOverOverlay, false);
   setOverlayVisible(leaderboardOverlay, false);
@@ -611,6 +614,7 @@ sessionForm.addEventListener('submit', async e => {
   sessionError.textContent = '';
   updateActivePlayerBadge();
   sessionOverlay.hidden = true;
+  startHint.hidden = false;
 });
 
 playGameBtn.addEventListener('click', () => {
@@ -685,6 +689,7 @@ leaderboardTabs.addEventListener('keydown', e => {
 
 playAgainBtn.addEventListener('click', () => {
   gameOverOverlay.hidden = true;
+  startHint.hidden = false;
 });
 
 endSessionBtn.addEventListener('click', () => {
@@ -748,6 +753,7 @@ window.addEventListener('keydown', e => {
   }
   e.preventDefault();
   isGameRunning = true;
+  startHint.hidden = true;
   speedSlider.disabled = true;
   if (bgMusicAlreadyPlayed === false) {
     bgMusicAlreadyPlayed = true;
